@@ -122,6 +122,7 @@ const colors = [["#eb9645","#b8601f","#ffe9cf"],["#8d93a3","#5b6070","#e8eaf0"],
 function cat([c,d,l]){return `<svg class="cat" viewBox="0 0 120 120" aria-hidden="true"><path class="tail" d="M82 98C112 100 112 72 101 58" fill="none" stroke="${c}" stroke-width="12" stroke-linecap="round"/><path d="M29 112C22 88 32 62 52 62S84 88 77 112Q53 119 29 112Z" fill="${c}"/><ellipse cx="52" cy="92" rx="14" ry="21" fill="${l}"/><path d="M20 38Q16 6 24 8Q36 13 43 22ZM84 38Q88 6 80 8Q68 13 61 22Z" fill="${c}"/><path d="M24 28L25 15L35 22ZM80 28L79 15L69 22Z" fill="#f3a6b0"/><ellipse cx="52" cy="45" rx="35" ry="29" fill="${c}"/><path d="M52 17v12M41 19l3 10M63 19l-3 10M19 44l10 2M85 44l-10 2" stroke="${d}" stroke-width="4" stroke-linecap="round"/><ellipse cx="52" cy="57" rx="18" ry="12" fill="${l}"/><g class="eyes"><ellipse cx="38" cy="44" rx="7" ry="8" fill="#25170f"/><ellipse cx="66" cy="44" rx="7" ry="8" fill="#25170f"/><g fill="#fff"><circle cx="40" cy="41" r="2.6"/><circle cx="68" cy="41" r="2.6"/></g></g><path d="M48 52h8l-4 4Z" fill="#e8768a"/><path d="M45 60q4 4 7-3q3 7 7 3" fill="none" stroke="#5a3328" stroke-width="1.6" stroke-linecap="round"/><path d="M33 56L8 52M33 61L11 66M71 56L96 52M71 61L93 66" stroke="#fff" stroke-opacity=".7" stroke-width="1"/><g fill="${l}"><ellipse cx="42" cy="112" rx="9" ry="6"/><ellipse cx="63" cy="112" rx="9" ry="6"/></g></svg>`}
 let audio;
 function meow(){
+ if (songPlaying) return;
  try{
   audio = audio || new (window.AudioContext || window.webkitAudioContext)();
   audio.resume();
@@ -135,11 +136,16 @@ function meow(){
  }catch(e){}
 }
 let master, muted = false, quietUntil = 0;
+const songAudio = new Audio("dilruba.mp3");
+songAudio.preload = "auto";
+let songPlaying = false;
+songAudio.onended = () => {songPlaying = false};
 function out(){
  if (!master){master = audio.createGain(); master.connect(audio.destination)}
  master.gain.value = muted ? 0 : 1; return master;
 }
 function tone(m,t,len,vol,type){
+ if (songPlaying) return;
  const o = audio.createOscillator(), v = audio.createGain();
  o.type = type; o.frequency.value = 440 * 2 ** ((m-69)/12);
  v.gain.setValueAtTime(.001,t); v.gain.linearRampToValueAtTime(vol,t+.04); v.gain.exponentialRampToValueAtTime(.001,t+len);
@@ -152,7 +158,7 @@ function music(){
  if (bgOn) return; bgOn = true;
  audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume();
  setInterval(() => {
-  if (audio.currentTime < quietUntil) return;
+  if (songPlaying || audio.currentTime < quietUntil) return;
   const [m,b] = jingle[bg++ % jingle.length];
   tone(m, audio.currentTime, b*.35, .06, "sine"); quietUntil = audio.currentTime + b*.3 - .05;
  }, 100);
@@ -179,7 +185,7 @@ setInterval(() => {
  if (!document.hidden) puff("🌟", Math.random()*innerWidth*.5, 30 + Math.random()*80, innerWidth*.5, 130, 1300);
 }, 4000);
 const mute = document.getElementById("mute");
-mute.onclick = () => {muted = !muted; mute.textContent = muted ? "🔇" : "🔊"; if (master) master.gain.value = muted ? 0 : 1};
+mute.onclick = () => {muted = !muted; mute.textContent = muted ? "🔇" : "🔊"; if (master) master.gain.value = muted ? 0 : 1; songAudio.muted = muted};
 addEventListener("click", e => {
  const c = e.target.closest(".floor .cat,.party .cat"); if (!c) return;
  music(); tone(36, audio.currentTime, .7, .25, "sawtooth");
@@ -282,20 +288,44 @@ function start(){
   setTimeout(() => {p.remove(); busy = false}, 1700);
  };
 }
-function card(){
- show(`<div class="card"><h1>Merry Christmas!</h1><p id="msg" style="min-height:14em"></p><button id="song" hidden>Continue</button><button id="go" hidden>Play our friendship quiz</button></div><div class="party">${colors.map(cat).join("")}</div>`);
+function quizPrompt(){
+ show(`<div class="card"><h1>Wanna do a quiz?</h1><p id="quiz-note" aria-live="polite"></p><div class="pair"><button id="quiz-yes">Yes</button><button class="opt" id="quiz-no">No</button></div></div><div class="party">${colors.map(cat).join("")}</div>`);
  snow();
- const go = document.getElementById("go"), song = document.getElementById("song"), msg = document.getElementById("msg");
+ const startQuiz = () => {i = score = 0; picks = []; ask()};
+ document.getElementById("quiz-yes").onclick = startQuiz;
+ const no = document.getElementById("quiz-no"), note = document.getElementById("quiz-note");
+ const dodges = [
+  ["Are you sure? 🥺", "translate(-46px,34px) rotate(-8deg)"],
+  ["The cats say no 😼", "translate(38px,-30px) rotate(8deg)"],
+  ["Wrong button!", "translate(-30px,-42px) rotate(-14deg) scale(.88)"],
+  ["Okay fine... Yes 😼", "translate(0,0) rotate(0deg) scale(1)"]
+ ];
+ let tries = 0;
+ no.onclick = () => {
+  if (tries < dodges.length){
+   const [label, move] = dodges[tries++];
+   no.textContent = label;
+   no.style.transform = move;
+   note.textContent = tries < dodges.length ? "The cats are guarding the quiz too..." : "Resistance is futile 😼";
+   if (tries === dodges.length){no.classList.remove("opt"); no.onclick = startQuiz}
+  }
+ };
+}
+function card(){
+ show(`<div class="card"><h1>Merry Christmas!</h1><p id="msg" style="min-height:14em"></p><button id="song" hidden>Play a song and continue 🎵</button></div><div class="party">${colors.map(cat).join("")}</div>`);
+ snow();
+ const song = document.getElementById("song"), msg = document.getElementById("msg");
  let k = 0;
  const typing = setInterval(() => {
   msg.textContent = message.slice(0, ++k);
   if (k >= message.length || !msg.isConnected){clearInterval(typing); song.hidden = false; msg.style.minHeight = 0}
  }, 45);
- go.onclick = () => {i = score = 0; picks = []; ask()};
  song.onclick = () => {
-  song.disabled = true; song.textContent = "Playing...";
-  const done = () => {go.hidden = false; song.disabled = false; song.textContent = "Play the song again"};
-  try{ setTimeout(done, carol() * 1000) }catch(e){ done() }
+  songAudio.muted = muted;
+  songAudio.currentTime = 0;
+  songPlaying = true;
+  songAudio.play().catch(() => {songPlaying = false});
+  quizPrompt();
  };
 }
 let picks = [];
