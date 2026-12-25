@@ -1,0 +1,27 @@
+name: Take down gift site
+
+on:
+  schedule:
+    # 22:00 UTC = 3:30 AM IST
+    - cron: "0 22 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  takedown:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Remove the website
+        run: |
+          if [ -f index.html ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git rm index.html
+            git commit -m "Take down the Christmas gift website"
+            git push
+          else
+            echo "index.html already gone, nothing to do"
+          fi
