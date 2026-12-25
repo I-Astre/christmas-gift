@@ -249,9 +249,16 @@ function start(){
  show(`<h1 class="top">A gift for ${friend}</h1><p id="hint" aria-live="polite">Tap the gift to open it 🎁</p><button id="gift" aria-label="Tap the gift"><span class="in"><span class="lid"></span><span class="box"></span></span></button><div class="floor">${colors.map((c,n) => cat(c).replace('<svg',`<svg style="--t:${5+n*2}s;animation-delay:-${n*3}s"`)).join("")}</div>`);
  snow();
  const g = document.getElementById("gift");
- let x = innerWidth/2 - 55, y = innerHeight/2 - 60, taps = 0, busy = false;
- const place = () => {g.style.left = x+"px"; g.style.top = y+"px"};
- place();
+ let x = 0, y = 0, taps = 0, busy = false;
+ const place = () => {
+  x = Math.min(Math.max(x, 8), Math.max(8, innerWidth - 118));
+  y = Math.min(Math.max(y, 96), Math.max(96, innerHeight - 215));
+  g.style.left = x+"px"; g.style.top = y+"px";
+ };
+ const center = () => {x = innerWidth/2 - 55; y = innerHeight/2 - 60; place()};
+ center();
+ const onResize = () => {if (!g.isConnected){removeEventListener("resize", onResize); return} if (taps === 0) center(); else place()};
+ addEventListener("resize", onResize);
  const hint = document.getElementById("hint");
  const hints = ["Hey! The cats are guarding it 😼 Catch it!", "So close — don't let them win!", "Almost there... one more catch!"];
  g.onclick = () => {
